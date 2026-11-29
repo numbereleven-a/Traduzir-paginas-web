@@ -37,3 +37,10 @@ test("A dictionary entry covering the entire text survives lost service markers"
     "\n Browser  "
   );
 });
+
+test("A single-letter entry only matches whole words and leaves Bing markup intact", () => {
+  const dictionary = new Map([["a", ""], ["dictionary", "glossary"]]);
+  assert.equal(context.filterKeywordsInText("cat", dictionary, "google"), "cat");
+  const marked = context.filterKeywordsInText("A cat", dictionary, "bing");
+  assert.equal(marked, '<mstrans:dictionary translation=" A "></mstrans:dictionary> cat');
+});

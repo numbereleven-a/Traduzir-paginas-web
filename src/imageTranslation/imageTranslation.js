@@ -1,7 +1,7 @@
 /* global Tesseract, imageRenderer, twpConfig, twpI18n, twpLang, chrome */
 (async () => {
   const $ = (id) => document.getElementById(id);
-  let imageBlob;
+  let ocrCanvas;
   let previewUrl;
   let worker;
   let busy = false;
@@ -27,7 +27,7 @@
 
   function setBusy(value) {
     busy = value;
-    $("recognize").disabled = value || !imageBlob;
+    $("recognize").disabled = value || !ocrCanvas;
     $("translate").disabled = value || !$("original").value.trim();
     $("original").disabled = value;
     $("ocrLanguage").disabled = value;
@@ -115,7 +115,7 @@
   }
 
   async function recognize() {
-    if (!imageBlob || busy) return;
+    if (!ocrCanvas || busy) return;
     setBusy(true);
     resetImage();
     regions = [];
@@ -137,7 +137,7 @@
           }
         },
       });
-      const result = await worker.recognize(imageBlob, {}, { text: true, blocks: true });
+      const result = await worker.recognize(ocrCanvas, {}, { text: true, blocks: true });
       $("original").value = result.data.text.trim();
       recognizedText = $("original").value;
       regions = (result.data.blocks || []).flatMap((block) => block.paragraphs)
@@ -195,18 +195,33 @@
   status("imageTranslateLoading");
   setBusy(true);
   try {
-    const url = new URL(new URLSearchParams(location.hash.slice(1)).get("image"));
-    if (!["https:", "http:", "data:", "file:"].includes(url.protocol)) {
-      throw new Error("Unsupported image URL");
+    const params = new URLSearchParams(location.hash.slice(1));
+    const url = new URL(params.get("image"));
+    const image = $("image");
+    if (url.protocol === "blob:") {
+      image.src = await new Promise((resolve, reject) => {
+        chrome.tabs.sendMessage(Number(params.get("tab")), { action: "readContextBlobImage", url: url.href },
+          { frameId: Number(params.get("frame")) }, (dataUrl) => {
+            if (chrome.runtime.lastError || !dataUrl) reject(new Error("Image unavailable"));
+            else resolve(dataUrl);
+          });
+      });
+    } else {
+      if (!["https:", "http:", "data:", "file:"].includes(url.protocol)) {
+        throw new Error("Unsupported image URL");
+      }
+      const response = await fetch(url.href, { credentials: "omit", referrerPolicy: "no-referrer" });
+      if (!response.ok) throw new Error("Image unavailable");
+      previewUrl = URL.createObjectURL(await response.blob());
+      image.src = previewUrl;
     }
-    const response = await fetch(url.href, { credentials: "omit", referrerPolicy: "no-referrer" });
-    if (!response.ok) throw new Error("Image unavailable");
-    const blob = await response.blob();
-    previewUrl = URL.createObjectURL(blob);
-    $("image").src = previewUrl;
-    await $("image").decode();
-    $("image").hidden = false;
-    imageBlob = blob;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    canvas.getContext("2d").drawImage(image, 0, 0);
+    ocrCanvas = canvas;
+    image.hidden = false;
   } catch {
     status("imageTranslateLoadError", true);
   } finally {
