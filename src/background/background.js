@@ -449,9 +449,14 @@ if (typeof chrome.contextMenus !== "undefined") {
     if (info.menuItemId == "translate-image-text") {
       const openImage = (srcUrl) => {
         if (!srcUrl) return;
+        const params = new URLSearchParams({ image: srcUrl });
+        if (srcUrl.startsWith("blob:")) {
+          params.set("tab", String(tab.id));
+          params.set("frame", String(info.frameId || 0));
+        }
         chrome.windows.create({
           url: chrome.runtime.getURL("imageTranslation/imageTranslation.html") +
-            "#image=" + encodeURIComponent(srcUrl),
+            "#" + params.toString(),
           type: "popup",
           width: 960,
           height: 760,

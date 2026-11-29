@@ -42,66 +42,30 @@ function filterKeywordsInText(
   sortedCustomDictionary,
   currentPageTranslatorService
 ) {
-  if (sortedCustomDictionary.size > 0) {
-    for (let keyWord of sortedCustomDictionary.keys()) {
-      while (true) {
-        let index = textContext.toLowerCase().indexOf(keyWord);
-        if (index === -1) {
-          break;
-        } else {
-          let previousIndex = index - 1;
-          let nextIndex = index + keyWord.length;
-          let previousChar =
-            previousIndex === -1 ? "\n" : textContext.charAt(previousIndex);
-          let nextChar =
-            nextIndex === textContext.length
-              ? "\n"
-              : textContext.charAt(nextIndex);
-          let placeholderText = "";
-          let keyWordWithCase = textContext.substring(
-            index,
-            index + keyWord.length
-          );
-          if (
-            isPunctuationOrDelimiter(previousChar) &&
-            isPunctuationOrDelimiter(nextChar)
-          ) {
-            /**
-             * Bing's translation engine, officially provides custom dictionary function,
-             * so it has its own separate tags.
-             * At the same time we add a space before and after the word to make it look a little more comfortable.
-             * */
-            if (currentPageTranslatorService === "bing") {
-              let customValue = sortedCustomDictionary.get(keyWord);
-              if (customValue === "") customValue = keyWordWithCase;
-              customValue =
-                " " +
-                customValue.substring(0, 1) +
-                "#n%o#" +
-                customValue.substring(1) +
-                " ";
-              placeholderText =
-                bingMarkFrontPart + customValue + bingMarkSecondPart;
-            } else {
-              placeholderText =
-                startMark + handleHitKeywords(keyWordWithCase, true) + endMark;
-            }
-          } else {
-            placeholderText = "#n%o#";
-            for (let c of Array.from(keyWordWithCase)) {
-              placeholderText += c;
-              placeholderText += "#n%o#";
-            }
-          }
-          let frontPart = textContext.substring(0, index);
-          let backPart = textContext.substring(index + keyWord.length);
-          textContext = frontPart + placeholderText + backPart;
-        }
+  if (!sortedCustomDictionary.size) return textContext;
+
+  let result = "";
+  let start = 0;
+  for (let index = 0; index < textContext.length; index++) {
+    if (index && !isPunctuationOrDelimiter(textContext[index - 1])) continue;
+    for (const [key, value] of sortedCustomDictionary) {
+      const end = index + key.length;
+      const word = textContext.slice(index, end);
+      if (!key || word.toLowerCase() !== key ||
+          (end < textContext.length && !isPunctuationOrDelimiter(textContext[end]))) continue;
+
+      result += textContext.slice(start, index);
+      if (currentPageTranslatorService === "bing") {
+        result += bingMarkFrontPart + " " + (value || word) + " " + bingMarkSecondPart;
+      } else {
+        result += startMark + handleHitKeywords(word, true) + endMark;
       }
-      textContext = textContext.replaceAll("#n%o#", "");
+      start = end;
+      index = end - 1;
+      break;
     }
   }
-  return textContext;
+  return result + textContext.slice(start);
 }
 
 /**
@@ -1162,6 +1126,7 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
     }
     if (document.title.trim().length < 1) return;
     originalPageTitle = document.title;
+    const currentFooCount = fooCount;
 
     backgroundTranslateSingleText(
       currentPageTranslatorService,
@@ -1169,7 +1134,7 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
       currentTargetLanguage,
       originalPageTitle
     ).then((result) => {
-      if (result) {
+      if (result && currentFooCount === fooCount && document.title === originalPageTitle) {
         document.title = result;
       }
     });

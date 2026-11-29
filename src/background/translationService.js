@@ -609,7 +609,8 @@ const translationService = (function () {
             progressInfo.status = "complete";
             //this.translationsInProgress.delete([sourceLanguage, targetLanguage, requestString])
           } else {
-            if (currentRequest.length > 0 && currentSize + progressInfo.originalText.length > 800) {
+            if (currentRequest.length > 0 && (currentSize + progressInfo.originalText.length > 800 ||
+                (this.serviceName === "deepl" && currentRequest.length === 50))) {
               requests.push(currentRequest);
               currentSize = 0;
               currentRequest = [];
@@ -1300,6 +1301,13 @@ const translationService = (function () {
     }
   })();
 
+  function parseDeepLResponse(response) {
+    return response.translations.map((translation) => ({
+      text: translation.text,
+      detectedLanguage: translation.detected_source_language,
+    }));
+  }
+
   const deeplService = new (class extends Service {
     constructor() {
       super(
@@ -1309,15 +1317,7 @@ const translationService = (function () {
         function cbTransformRequest(sourceArray) {
           return sourceArray[0];
         },
-        function cbParseResponse(response) {
-          return [
-            {
-              text: response.translations[0].text,
-              detectedLanguage:
-                response.translations[0].detected_source_language,
-            },
-          ];
-        },
+        parseDeepLResponse,
         function cbTransformResponse(result, dontSortResults) {
           return [result];
         },
@@ -1473,22 +1473,14 @@ const translationService = (function () {
           function cbTransformRequest(sourceArray) {
             return sourceArray[0];
           },
-          function cbParseResponse(response) {
-            return [
-              {
-                text: response.translations[0].text,
-                detectedLanguage:
-                  response.translations[0].detected_source_language,
-              },
-            ];
-          },
+          parseDeepLResponse,
           function cbTransformResponse(result, dontSortResults) {
             return [result];
           },
           null,
           function cbGetRequestBody(sourceLanguage, targetLanguage, requests) {
             const params = new URLSearchParams();
-            params.append("text", requests[0].originalText);
+            for (const request of requests) params.append("text", request.originalText);
             if (sourceLanguage !== "auto") {
               // params.append("source_lang", sourceLanguage);
             }
