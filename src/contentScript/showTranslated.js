@@ -3,12 +3,15 @@
 var showTranslated = {};
 
 function getTabHostName() {
-  return new Promise((resolve) =>
+  return new Promise((resolve) => {
+    if (!chrome?.runtime?.id) {
+      return resolve(location.hostname);
+    }
     chrome.runtime.sendMessage({ action: "getTabHostName" }, (result) => {
       checkedLastError();
       resolve(result);
-    })
-  );
+    });
+  });
 }
 
 Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
@@ -165,6 +168,11 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
   let isPlayingAudio = false;
 
   function playAudio(text, targetLanguage, cbOnEnded = () => {}) {
+    if (!chrome?.runtime?.id) {
+      isPlayingAudio = false;
+      cbOnEnded();
+      return;
+    }
     isPlayingAudio = true;
     chrome.runtime.sendMessage(
       {
@@ -184,6 +192,7 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
   function stopAudio() {
     if (!isPlayingAudio) return;
     isPlayingAudio = false;
+    if (!chrome?.runtime?.id) return;
     chrome.runtime.sendMessage(
       {
         action: "stopAudio",
@@ -318,7 +327,7 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
       text
     )
       .then((result) => {
-        if (!result) return;
+        if (!result || !chrome?.runtime?.id) return;
         if (currentFooCount !== fooCount) return;
 
         if (!usePrevNode) {

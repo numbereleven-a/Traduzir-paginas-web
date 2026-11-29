@@ -6,13 +6,16 @@
 var translateSelected = {};
 
 function getTabHostName() {
-  return new Promise((resolve) =>
+  return new Promise((resolve) => {
+    if (!chrome?.runtime?.id) {
+      return resolve(location.hostname);
+    }
     chrome.runtime.sendMessage({ action: "getTabHostName" }, (result) => {
       checkedLastError();
 
       resolve(result);
-    })
-  );
+    });
+  });
 }
 
 Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
@@ -64,7 +67,9 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
   });
 
   async function detectTextLanguage(text) {
-    if (!chrome.i18n.detectLanguage) return "und";
+    if (!chrome?.runtime?.id || !chrome.i18n?.detectLanguage) {
+      return { lang: "und", isReliable: false };
+    }
 
     return await new Promise((resolve) => {
       chrome.i18n.detectLanguage(text, (result) => {
@@ -85,6 +90,11 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
   let isPlayingAudio = false;
 
   function playAudio(text, targetLanguage, cbOnEnded = () => {}) {
+    if (!chrome?.runtime?.id) {
+      isPlayingAudio = false;
+      cbOnEnded();
+      return;
+    }
     isPlayingAudio = true;
     chrome.runtime.sendMessage(
       {
@@ -104,6 +114,7 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
   function stopAudio() {
     if (!isPlayingAudio) return;
     isPlayingAudio = false;
+    if (!chrome?.runtime?.id) return;
     chrome.runtime.sendMessage(
       {
         action: "stopAudio",
@@ -1055,6 +1066,7 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
   }
 
   async function onUp(e) {
+    if (!chrome?.runtime?.id) return;
     if (e.target == divElement) return;
 
     const clientX = Math.max(
@@ -1145,6 +1157,10 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
   let lastTimePressedCtrl = null;
 
   function onKeyUp(e) {
+    if (!chrome?.runtime?.id) {
+      document.removeEventListener("keyup", onKeyUp, true);
+      return;
+    }
     if (e.key === "Escape") {
       destroy();
       return;
@@ -1169,13 +1185,18 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
   document.addEventListener("keyup", onKeyUp, true);
 
   let windowIsInFocus = true;
-  window.addEventListener("focus", function (e) {
+  const onWindowFocus = function (e) {
     windowIsInFocus = true;
+    if (!chrome?.runtime?.id) {
+      window.removeEventListener("focus", onWindowFocus);
+      return;
+    }
     chrome.runtime.sendMessage(
       { action: "thisFrameIsInFocus" },
       checkedLastError
     );
-  });
+  };
+  window.addEventListener("focus", onWindowFocus);
   window.addEventListener("blur", function (e) {
     windowIsInFocus = false;
   });

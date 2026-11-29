@@ -1,12 +1,15 @@
 "use strict";
 
 function getTabHostName() {
-  return new Promise((resolve) =>
+  return new Promise((resolve) => {
+    if (!chrome?.runtime?.id) {
+      return resolve(location.hostname);
+    }
     chrome.runtime.sendMessage({ action: "getTabHostName" }, (result) => {
       checkedLastError();
       resolve(result);
-    })
-  );
+    });
+  });
 }
 
 void (async function () {
@@ -363,11 +366,15 @@ void (async function () {
         }
         return hash;
       };
+      if (!chrome?.runtime?.id) return;
       const authorizationToOpenOptions = generateRandomHash(32);
-      chrome.runtime.sendMessage({
-        action: "authorizationToOpenOptions",
-        authorizationToOpenOptions,
-      });
+      chrome.runtime.sendMessage(
+        {
+          action: "authorizationToOpenOptions",
+          authorizationToOpenOptions,
+        },
+        checkedLastError
+      );
       window.open(
         chrome.runtime.getURL("/options/open-options.html") +
           `#!authorizationToOpenOptions=${authorizationToOpenOptions}`,

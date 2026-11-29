@@ -151,6 +151,7 @@ twpConfig.onReady(function () {
     if (platformInfo.isMobile.any) return;
     if (showOriginalTextWhenHovering !== "yes") return;
     if (divElement) return;
+    if (!chrome?.runtime?.id) return;
 
     divElement = document.createElement("div");
     divElement.style = "all: initial";

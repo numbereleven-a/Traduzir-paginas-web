@@ -209,6 +209,9 @@ function backgroundTranslateHTML(
   dontSortResults
 ) {
   return new Promise((resolve, reject) => {
+    if (!chrome?.runtime?.id) {
+      return resolve(undefined);
+    }
     chrome.runtime.sendMessage(
       {
         action: "translateHTML",
@@ -233,6 +236,9 @@ function backgroundTranslateText(
   sourceArray
 ) {
   return new Promise((resolve, reject) => {
+    if (!chrome?.runtime?.id) {
+      return resolve(undefined);
+    }
     chrome.runtime.sendMessage(
       {
         action: "translateText",
@@ -256,6 +262,9 @@ function backgroundTranslateSingleText(
   source
 ) {
   return new Promise((resolve, reject) => {
+    if (!chrome?.runtime?.id) {
+      return resolve(undefined);
+    }
     chrome.runtime.sendMessage(
       {
         action: "translateSingleText",
@@ -275,12 +284,15 @@ function backgroundTranslateSingleText(
 var pageTranslator = {};
 
 function getTabHostName() {
-  return new Promise((resolve) =>
+  return new Promise((resolve) => {
+    if (!chrome?.runtime?.id) {
+      return resolve(location.hostname);
+    }
     chrome.runtime.sendMessage({ action: "getTabHostName" }, (result) => {
       checkedLastError();
       resolve(result);
-    })
-  );
+    });
+  });
 }
 
 Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
@@ -997,6 +1009,10 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
   }
 
   function translationRoutine() {
+    if (!chrome?.runtime?.id) {
+      disableMutatinObserver();
+      return;
+    }
     try {
       if (piecesToTranslate && pageIsVisible) {
         (function () {
@@ -1080,6 +1096,7 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
               dontSortResults
             ).then((results) => {
               if (
+                results &&
                 pageLanguageState === "translated" &&
                 currentFooCount === fooCount
               ) {
@@ -1096,6 +1113,7 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
               attributesToTranslateNow.map((ati) => ati.original)
             ).then((results) => {
               if (
+                results &&
                 pageLanguageState === "translated" &&
                 currentFooCount === fooCount
               ) {
@@ -1149,6 +1167,7 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
   var translationRoutine_handler = null;
 
   pageTranslator.translatePage = function (targetLanguage) {
+    if (!chrome?.runtime?.id) return;
     fooCount++;
     pageTranslator.restorePage();
     showOriginal.enable();
@@ -1180,13 +1199,15 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
     attributesToTranslate = getAttributesToTranslate();
 
     pageLanguageState = "translated";
-    chrome.runtime.sendMessage(
-      {
-        action: "setPageLanguageState",
-        pageLanguageState,
-      },
-      checkedLastError
-    );
+    if (chrome?.runtime?.id) {
+      chrome.runtime.sendMessage(
+        {
+          action: "setPageLanguageState",
+          pageLanguageState,
+        },
+        checkedLastError
+      );
+    }
     pageLanguageStateObservers.forEach((callback) =>
       callback(pageLanguageState)
     );
@@ -1207,13 +1228,15 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
     disableMutatinObserver();
 
     pageLanguageState = "original";
-    chrome.runtime.sendMessage(
-      {
-        action: "setPageLanguageState",
-        pageLanguageState,
-      },
-      checkedLastError
-    );
+    if (chrome?.runtime?.id) {
+      chrome.runtime.sendMessage(
+        {
+          action: "setPageLanguageState",
+          pageLanguageState,
+        },
+        checkedLastError
+      );
+    }
     pageLanguageStateObservers.forEach((callback) =>
       callback(pageLanguageState)
     );
@@ -1367,6 +1390,7 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
   if (window.self === window.top) {
     // is main frame
     const onTabVisible = function () {
+      if (!chrome?.runtime?.id) return;
       chrome.runtime.sendMessage(
         {
           action: "detectTabLanguage",
@@ -1416,7 +1440,7 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
                 if (
                   pageLanguageState === "original" &&
                   // !platformInfo.isMobile.any &&
-                  !chrome.extension.inIncognitoContext
+                  !chrome?.extension?.inIncognitoContext
                 ) {
                   if (
                     twpConfig
@@ -1470,7 +1494,7 @@ Promise.all([twpConfig.onReady(), getTabHostName()]).then(function (_) {
         );
       }
     }, 150);
-  } else {
+  } else if (chrome?.runtime?.id) {
     // is subframe (iframe)
     chrome.runtime.sendMessage(
       {
